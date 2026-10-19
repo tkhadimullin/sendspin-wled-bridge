@@ -19,7 +19,7 @@ run an FFT, select effects, or control WLED over HTTP.
 
 ```bash
 cp .env.example .env
-# Edit SENDSPIN_URL and WLED_HOST in .env.
+# Edit SENDSPIN_URL and WLED_HOSTS in .env.
 docker compose up --build
 ```
 
@@ -50,15 +50,18 @@ long-term record is reused. Logs never print identities, PSKs, pairing records, 
 ## Docker Networking
 
 Normal Docker bridge networking supports both the outbound WebSocket connection and unicast
-UDP, so host networking is not used. Docker's DNS commonly does not resolve `.local` mDNS
+UDP, so host networking is not used. Set `WLED_HOSTS` to one or more comma-separated hosts;
+the bridge resolves each once at startup and sends identical packets to all of them. Existing
+single-device configurations may use `WLED_HOST` instead. Setting both variables is rejected.
+Docker's DNS commonly does not resolve `.local` mDNS
 names; use LAN IP addresses if that occurs. Ensure the host firewall permits outbound UDP to
 the configured WLED address and that Music Assistant and WLED are reachable from Docker's
 network.
 
 Stock WLED's documented AudioSync sender uses multicast `239.0.0.1:11988`, while this first
-prototype deliberately sends the same packet format by unicast to `WLED_HOST`. Confirming that
-stock WLED accepts these unicast packets is the first hardware interoperability check. Do not
-switch to multicast or add host networking unless that check actually fails.
+prototype deliberately sends the same packet format by unicast to each configured host.
+Confirming that stock WLED accepts these unicast packets is the first hardware interoperability
+check. Do not switch to multicast or add host networking unless that check actually fails.
 
 ## Tests
 
@@ -66,7 +69,8 @@ switch to multicast or add host networking unless that check actually fails.
 docker compose run --rm bridge pytest
 ```
 
-The tests verify the current ESP32 compatibility formulas and every AudioSync V2 field offset.
+The tests verify the current ESP32 compatibility formulas, every AudioSync V2 field offset, and
+multi-device UDP fan-out and failure isolation.
 
 ## Mapping And Timing
 
@@ -94,8 +98,8 @@ networking or signal processing.
 
 ## Current Limits
 
-- One explicit WLED IPv4 destination; UDP unicast is intentionally the first interoperability
-  test even though stock WLED's sender uses multicast.
+- One or more explicit WLED IPv4 destinations; UDP unicast is intentionally the first
+  interoperability test even though stock WLED's sender uses multicast.
 - Basic reconnect with bounded backoff; no retransmission or adaptive jitter buffer.
 - No AudioSync timestamps, WLED clock synchronization, effect control, discovery, or rendering.
 - Stream end, clear, disconnect, or 500 ms without delivered visualizer data sends one silence
@@ -110,4 +114,4 @@ Protocol references used for this prototype:
   during development. The bridge has no runtime dependency on that tree.
 
 Future work, deliberately not implemented: timestamped AudioSync, a Music Assistant in-process
-provider, multiple receivers, and richer feature transport.
+provider, and richer feature transport.
